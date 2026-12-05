@@ -61,3 +61,28 @@ test('spending excludes internal transfers and investment funding; legacy entrie
 test('empty report has unavailable ratios, zero sums and no invented ranking',()=>{
  const r=report('year','2026-01-01');assert.equal(r.income,0);assert.equal(r.averageExpense,null);assert.equal(r.netRatio,null);assert.deepEqual(r.topExpenses,[]);assert.throws(()=>report('week','2026-02-30'));assert.throws(()=>report('year','2027-01-01',[],'2026-01-01'));
 });
+
+test('explicit income categories override imported labels and survive backup validation',()=>{
+ const s=F.blank();
+ s.transactions=[{id:'gift',asset:null,to:null,note:'',...tx('2026-12-04','income',100,{sourceCategory:'礼金',incomeCategory:'红包'})},
+  {id:'old',asset:null,to:null,note:'',...tx('2026-12-05','income',200,{sourceCategory:'礼金'})}];
+ const restored=F.validate(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual({...F.ledgerReport(restored,'month','2026-12-05','2026-12-05').incomeSources},{礼金:200,红包:100});
+ s.transactions[0].incomeCategory='未知来源';
+ assert.throws(()=>F.validate(s));
+});
+
+test('activity search combines historical calendar periods, type and keywords before pagination',()=>{
+ const s=F.blank();
+ s.transactions=[
+  ...Array.from({length:6},(_,i)=>tx('2026-11-30','income',100,{id:'gift-'+i,note:'Team reward',incomeCategory:'红包'})),
+  tx('2026-11-29','income',100,{id:'previous',note:'Team reward',incomeCategory:'红包'}),
+  tx('2026-12-02','expense',100,{id:'expense',note:'Team reward 红包'}),
+  tx('2026-12-06','income',100,{id:'future',note:'Team reward',incomeCategory:'红包'})
+ ];
+ const week=F.periodActivity(s,'week','2026-12-01','2026-12-05','income',2,'红包 TEAM');
+ assert.deepEqual([week.start,week.end,week.count,week.pages],['2026-11-30','2026-12-05',6,2]);
+ assert.deepEqual(week.rows.map(r=>r.id),['gift-0']);
+ assert.equal(F.periodActivity(s,'month','2026-11-01','2026-12-05','income',1,'红包').count,7);
+ assert.equal(F.periodActivity(s,'year','2026-12-01','2026-12-05','all',1,'team 红包').count,8);
+});

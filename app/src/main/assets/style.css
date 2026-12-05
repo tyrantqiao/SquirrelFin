@@ -280,3 +280,46 @@ dialog.month-picker #modal-body{overflow:auto}.month-wheels{display:grid;grid-te
 /* Spending pace and runway: one main result, wage comparison below it. */
 .spending-window{display:flex;align-items:center;gap:14px;margin:18px 0 8px;color:#75816b;font-size:13px}.spending-window select{min-width:0;flex:1;min-height:44px;background:#fff;border:1px solid #e1e7d8;border-radius:12px;padding:10px;font:inherit;color:#4e6144}.spending-baseline{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:13px;color:#7a866f}.spending-baseline strong{font-size:19px;color:#5c7250;white-space:nowrap;max-width:58%;overflow-x:auto}.salary-support{padding:18px;background:#e4ecd9;border-radius:14px;margin-top:14px}.salary-support>span{font-size:13px;color:#728263}.salary-support>strong{display:block;font-size:27px;color:#4c653f;margin:8px 0}.salary-support p{font-size:13px;line-height:1.8;margin:12px 0 0;color:#748369}.salary-support b{color:#4c653f;font-weight:600}.salary-metrics strong{white-space:nowrap;overflow-x:auto;overflow-wrap:normal;font-size:22px}.ledger-energy-report .energy-panel-heading>div{min-width:0}.ledger-energy-report .energy-panel-heading>.text-button{flex-shrink:0;min-height:44px;padding:8px}.asset-energy-report .energy-result-block{margin-top:12px}.asset-energy-report .energy-total{font-size:28px}.asset-energy-report .energy-report-details>summary{min-height:44px;align-content:center}.energy-report .energy-metrics>section{min-width:0}.ledger-energy-report .energy-result-block>.energy-total{overflow-wrap:normal;overflow-x:auto}.energy-report .energy-total,.salary-support>strong{font-variant-numeric:tabular-nums}
 @media(max-width:400px){.salary-metrics{grid-template-columns:1fr 1fr;gap:8px}.salary-metrics>section{padding:12px 10px}.salary-metrics strong{font-size:20px}.energy-panel-heading h2{font-size:18px}.ledger-energy-report .energy-panel-heading{align-items:flex-start;gap:6px}.ledger-energy-report .energy-panel-heading h3{font-size:16px;line-height:1.6}.asset-energy-report .energy-total{font-size:25px}.spending-window{gap:10px}}
+
+.activity-controls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin-bottom:8px}.activity-controls select,.activity-controls input,#activity-search{min-width:0;min-height:44px}#activity-search{margin-bottom:8px}
+
+.ledger-shell{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:start}
+.ledger-shell>.demo-label{grid-column:1/-1;margin:0}
+.ledger-directory{position:sticky;top:16px;z-index:1;isolation:isolate}
+.ledger-directory::before{content:'';position:absolute;left:16px;top:22px;bottom:22px;width:2px;background:#d7dfcd;z-index:-1}
+.ledger-directory-item{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 10px;color:#59674e;background:transparent;text-align:left}
+.ledger-node{width:14px;height:14px;flex:none;border:2px solid #849773;border-radius:50%;background:#f6f7f1}
+.ledger-directory-item[aria-current]{font-weight:650;color:#40563a}
+.ledger-directory-item[aria-current] .ledger-node{background:#627a52;box-shadow:0 0 0 4px #e7edde}
+.ledger-sections{min-width:0}
+.ledger-sections>section{scroll-margin-top:16px}
+.ledger-sections h2{margin:0;font-size:18px}
+.ledger-dashboard .report-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ledger-dashboard .report-controls .tab{min-height:44px}
+#ledger-date{width:auto;max-width:100%}
+.ledger-dashboard .ledger-metric{text-align:left;color:#343d2e}
+.ledger-dashboard .ledger-metric>strong{margin:6px 0 0}
+.ledger-more{position:relative;flex:none}
+.ledger-more summary{display:grid;place-items:center;min-width:52px;min-height:44px;border-radius:10px;background:#f2f4ed;color:#526447;cursor:pointer;list-style:none}
+.ledger-more summary::-webkit-details-marker{display:none}
+.ledger-more>div{position:absolute;right:0;top:calc(100% + 4px);min-width:144px;padding:4px;z-index:2;border:1px solid #e0e7d8;border-radius:12px;background:#fff;box-shadow:0 6px 18px #36472b18}
+.ledger-more button{display:block;width:100%;min-height:44px;text-align:left}
+.ledger-compact-trend{margin:12px 0}
+.ledger-compact-trend figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:13px}
+.ledger-compact-trend .ledger-trend-svg{display:block;width:100%;max-height:210px}
+.ledger-compact-trend button,#ledger-results>.secondary{min-height:44px}
+.ledger-report-links,.ledger-transactions .ledger-tabs{display:grid;gap:4px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ledger-report-links button{min-height:44px;padding:6px 3px;font-size:13px}
+.ledger-transactions .ledger-tabs{grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0}
+.ledger-transactions .ledger-tabs button{padding:6px 2px}
+#ledger-results>.secondary{margin-top:12px}
+.ledger-analysis-detail .data-table:has(th:nth-child(4)){min-width:400px}
+@media(max-width:760px){
+ .ledger-shell{grid-template-columns:44px minmax(0,1fr);gap:4px;margin-left:-10px}
+ .ledger-directory::before{left:21px;top:15px;bottom:28px}
+ .ledger-directory-item{flex-direction:column;justify-content:flex-start;gap:3px;padding:8px 0 0;font-size:12px}
+ .ledger-directory-item:not([aria-current])>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .ledger-dashboard,.ledger-analysis,.ledger-transactions{padding:12px}
+ .ledger-dashboard .ledger-metric>strong{font-size:19px}
+ .ledger-entry{min-height:52px;padding:8px 0}
+}

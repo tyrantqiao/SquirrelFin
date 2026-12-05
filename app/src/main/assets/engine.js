@@ -8,6 +8,8 @@
     if(!Number.isSafeInteger(n)||Math.abs(n)>1e14) throw Error('金额超出范围');
     return n;
   }
+  const incomeCategories=['工资','奖金','红包','福利','兼职','投资收益','报销','其他'];
+  const incomeSource=t=>t.incomeCategory||(t.workTag==='salary'?'工资 / 劳动收入':t.sourceCategory||'未标注来源');
   const expenseCategories=['餐饮','居住','交通','购物','水电通讯','医疗','教育','健身','娱乐','人情','保险','其他'];
   const expenseNatures={fixed:'固定支出',variable:'日常可变',occasional:'偶发支出'};
   function blank() { return {version:1,assets:[],transactions:[],plans:[],executions:[],expenseTemplates:[]}; }
@@ -122,9 +124,23 @@
   }
   function recentActivity(state,date,kind='all',page=1,size=5) {
     if(!validDate(date)||!['all','assets','income','expense'].includes(kind)||!Number.isInteger(page)||page<1||!Number.isInteger(size)||size<1||size>50)throw Error('明细参数无效');
-    const start=new Date((day(date)-6)*86400000).toISOString().slice(0,10),rows=[];
-    for(const a of state.assets)for(const v of a.snapshots)if(v.date>=start&&v.date<=date)rows.push({key:'snapshot:'+a.id+':'+v.date,date:v.date,savedAt:v.savedAt||0,order:rows.length,kind:'assets',asset:a.id,amount:v.value,opening:!!v.opening,record:'snapshot'});
-    for(const t of state.transactions)if(t.date>=start&&t.date<=date)rows.push({key:'tx:'+t.id,date:t.date,savedAt:t.savedAt||0,order:rows.length,kind:!t.linked&&['income','expense'].includes(t.type)?t.type:'assets',asset:t.asset,id:t.id,amount:t.amount,type:t.type,linked:!!t.linked,note:t.note,category:t.category,to:t.to,record:'transaction'});
+    const start=new Date((day(date)-6)*86400000).toISOString().slice(0,10);
+    return activityRows(state,start,date,kind,page,size,'');
+  }
+  function periodActivity(state,period,anchor,today,kind='all',page=1,query='') {
+    const [start,end]=reportBounds(period,anchor,today);
+    return activityRows(state,start,end,kind,page,5,query);
+  }
+  function activityRows(state,start,date,kind,page,size,query) {
+    const rows=[],names=new Map(state.assets.map(a=>[a.id,a.name]));
+    const words=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const matches=fields=>{
+      if(!words.length)return true;
+      const content=fields.filter(Boolean).join(' ').toLowerCase();
+      return words.every(word=>content.includes(word));
+    };
+    for(const a of state.assets)for(const v of a.snapshots)if(v.date>=start&&v.date<=date&&matches([a.name,v.date]))rows.push({key:'snapshot:'+a.id+':'+v.date,date:v.date,savedAt:v.savedAt||0,order:rows.length,kind:'assets',asset:a.id,amount:v.value,opening:!!v.opening,record:'snapshot'});
+    for(const t of state.transactions)if(t.date>=start&&t.date<=date&&matches([t.note,t.category,t.sourceCategory,t.type==='income'&&incomeSource(t),names.get(t.asset),names.get(t.to),t.date]))rows.push({key:'tx:'+t.id,date:t.date,savedAt:t.savedAt||0,order:rows.length,kind:!t.linked&&['income','expense'].includes(t.type)?t.type:'assets',asset:t.asset,id:t.id,amount:t.amount,type:t.type,linked:!!t.linked,note:t.note,category:t.type==='income'?incomeSource(t):t.category,to:t.to,record:'transaction'});
     const filtered=rows.filter(r=>kind==='all'||r.kind===kind).sort((a,b)=>b.date.localeCompare(a.date)||b.savedAt-a.savedAt||b.order-a.order);
     const count=filtered.length,pages=Math.max(1,Math.ceil(count/size)),current=Math.min(page,pages);
     return {start,end:date,count,pages,page:current,rows:filtered.slice((current-1)*size,current*size)};
@@ -135,7 +151,7 @@
     let savedAt=now;
     for(const v of [...snapshots.values(),...transactions.values()])savedAt=Math.max(savedAt,(v.savedAt||0)+1);
     for(const a of next.assets)for(const v of a.snapshots){const old=snapshots.get(a.id+':'+v.date);if(!old||old.value!==v.value||!!old.opening!==!!v.opening||old.savedAt!==v.savedAt)v.savedAt=savedAt;}
-    for(const t of next.transactions){const old=transactions.get(t.id);if(!old||['date','type','asset','to','amount','note','category','nature','sourceCategory','linked'].some(k=>old[k]!==t[k]))t.savedAt=savedAt;}
+    for(const t of next.transactions){const old=transactions.get(t.id);if(!old||['date','type','asset','to','amount','note','category','nature','sourceCategory','incomeCategory','linked'].some(k=>old[k]!==t[k]))t.savedAt=savedAt;}
     return next;
   }
   function expenseSummary(state,month) {
@@ -181,18 +197,22 @@
     totals.financial=totals.cash+totals.investment-totals.debt;totals.net=totals.financial+totals.item;
     return {at,previous,totals,rows,missingPrevious,stale:rows.filter(r=>r.stale).length};
   }
-  function ledgerReport(state,period,anchor,today) {
-    if(!['week','month','year'].includes(period)||!validDate(anchor)||!validDate(today)||anchor>today) throw Error('统计区间无效');
-    const iso=n=>new Date(n*86400000).toISOString().slice(0,10);
-    const bounds=date=>{
+  const iso=n=>new Date(n*86400000).toISOString().slice(0,10);
+  function periodBounds(period,date) {
       const y=Number(date.slice(0,4)),m=Number(date.slice(5,7));
       if(period==='week') {const start=day(date)-(new Date(day(date)*86400000).getUTCDay()+6)%7;return [iso(start),iso(start+6)];}
       const start=period==='year'?`${date.slice(0,4)}-01-01`:date.slice(0,7)+'-01';
       const next=period==='year'?Date.UTC(y+1,0,1):Date.UTC(y,m,1);
       return [start,iso(next/86400000-1)];
-    };
-    const [start,periodEnd]=bounds(anchor),end=periodEnd<today?periodEnd:today,days=day(end)-day(start)+1;
-    const [previousStart,previousFullEnd]=bounds(iso(day(start)-1));
+  }
+  function reportBounds(period,anchor,today) {
+    if(!['week','month','year'].includes(period)||!validDate(anchor)||!validDate(today)||anchor>today) throw Error('统计区间无效');
+    const [start,end]=periodBounds(period,anchor);
+    return [start,end<today?end:today,end];
+  }
+  function ledgerReport(state,period,anchor,today) {
+    const [start,end,periodEnd]=reportBounds(period,anchor,today),days=day(end)-day(start)+1;
+    const [previousStart,previousFullEnd]=periodBounds(period,iso(day(start)-1));
     const previousEnd=iso(Math.min(day(previousFullEnd),day(previousStart)+days-1));
     const summarize=(from,to)=>{
       const rows=ledgerRows(state,from,to);
@@ -213,7 +233,7 @@
       const key=t.asset||null;
       if(!accounts.has(key))accounts.set(key,{asset:key,income:0,expense:0,count:0});
       const account=accounts.get(key);account[t.type]+=t.amount;account.count++;
-      if(t.type==='income'){const source=t.workTag==='salary'?'工资 / 劳动收入':t.sourceCategory||t.category||'未标注来源';incomeSources[source]=(incomeSources[source]||0)+t.amount;}
+      if(t.type==='income'){const source=incomeSource(t);incomeSources[source]=(incomeSources[source]||0)+t.amount;}
       else{const w=weekdays[(new Date(day(t.date)*86400000).getUTCDay()+6)%7];w.expense+=t.amount;w.count++;daily.set(t.date,(daily.get(t.date)||0)+t.amount);}
     }
     weekdays.forEach(w=>w.average=w.days?Math.round(w.expense/w.days):null);
@@ -402,6 +422,7 @@
       if(typeof t.id!=='string'||tids.has(t.id)||!(ids.has(t.asset)||t.asset===null&&['income','expense'].includes(t.type)&&!t.linked&&!t.to)||!validDate(t.date)||!money(t.amount)||t.amount<=0||typeof t.note!=='string'||!['income','expense','transfer','deposit','withdraw'].includes(t.type)) fail();
       const a=s.assets.find(a=>a.id===t.asset);
       if(a&&(['item','debt'].includes(a.kind)||t.date<a.snapshots.map(v=>v.date).sort()[0])) fail();
+      if(t.incomeCategory!==undefined&&(t.type!=='income'||t.linked||!incomeCategories.includes(t.incomeCategory))) fail();
       if(t.category!==undefined&&(t.type!=='expense'||t.linked||!expenseCategories.includes(t.category))) fail();
       if(t.nature!==undefined&&(t.type!=='expense'||t.linked||!Object.hasOwn(expenseNatures,t.nature))) fail();
       if(t.sourceCategory!==undefined&&(!['income','expense'].includes(t.type)||t.linked||typeof t.sourceCategory!=='string'||!t.sourceCategory.trim()||t.sourceCategory.length>40)) fail();
@@ -443,6 +464,6 @@
     for(const p of s.lifeEnergy?.profiles||[])energyInputs(s,p);
     return s;
   }
-  const api={day,validDate,cents,blank,flow,balance,xirr,performance,snapshotReview,occurrences,planStats,validate,expenseCategories,expenseNatures,expenseSummary,dailyLedger,recentActivity,markActivitySaved,monthlyOverview,assetHistory,assetReport,ledgerReport,parseLedgerText,ledgerImportPreview,importLedger,validateEnergyProfile,energyInputs,energyRate,energyFor,energyReference,energyValue,energyReport,spendingWindow,spendingPace,spendingSupport,salaryComparison};
+  const api={day,validDate,cents,blank,flow,balance,xirr,performance,snapshotReview,occurrences,planStats,validate,incomeCategories,incomeSource,periodActivity,expenseCategories,expenseNatures,expenseSummary,dailyLedger,recentActivity,markActivitySaved,monthlyOverview,assetHistory,assetReport,ledgerReport,parseLedgerText,ledgerImportPreview,importLedger,validateEnergyProfile,energyInputs,energyRate,energyFor,energyReference,energyValue,energyReport,spendingWindow,spendingPace,spendingSupport,salaryComparison};
   if(typeof module!=='undefined') module.exports=api; else root.Fin=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
