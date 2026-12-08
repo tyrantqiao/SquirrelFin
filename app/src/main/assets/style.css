@@ -283,6 +283,12 @@ dialog.month-picker #modal-body{overflow:auto}.month-wheels{display:grid;grid-te
 
 .activity-controls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin-bottom:8px}.activity-controls select,.activity-controls input,#activity-search{min-width:0;min-height:44px}#activity-search{margin-bottom:8px}
 
+.tx-wallet-shortcut{min-height:44px;padding:8px 12px;background:#eef2e8;color:#526749}
+.wallet-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.wallet-actions button{min-height:44px}
+.wallet-history-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:12px 0}
+.wallet-history-tabs .tab{min-height:44px;padding:8px 4px}
+
 .ledger-shell{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:start}
 .ledger-shell>.demo-label{grid-column:1/-1;margin:0}
 .ledger-directory{position:sticky;top:16px;z-index:1;isolation:isolate}

@@ -4,6 +4,26 @@ const F=require('../app/src/main/assets/engine.js');
 const report=(period,date,transactions=[],today=date)=>F.ledgerReport({...F.blank(),transactions},period,date,today);
 const tx=(date,type,amount,extra={})=>({date,type,amount,...extra});
 
+test('wallet recharge and refunds move cash while wallet spending is counted once',()=>{
+ const s=F.blank(),date='2026-12-08';
+ const asset=(id,value)=>({id,name:id,kind:'cash',place:'',risk:'',snapshots:[{date,value,opening:true,confirmed:false}]});
+ s.assets=[asset('cash',50000),{...asset('地铁卡',0),wallet:true}];
+ const record=(id,type,amount,fields)=>tx(date,type,amount,{id,note:'',to:null,...fields});
+ s.transactions=[
+  record('reload','transfer',10000,{asset:'cash',to:'地铁卡',walletMovement:'recharge'}),
+  record('ride','expense',3000,{asset:'地铁卡',category:'交通'}),
+  record('refund','transfer',4000,{asset:'地铁卡',to:'cash',walletMovement:'balanceRefund'}),
+  record('deposit','transfer',1000,{asset:'地铁卡',to:'cash',walletMovement:'depositRefund'})
+ ];
+ const restored=F.validate(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(restored.assets.map(a=>F.balance(restored,a,date)),[45000,2000]);
+ const r=F.ledgerReport(restored,'month',date,date);
+ assert.deepEqual([r.income,r.expense,r.categories['交通']],[0,3000,3000]);
+ assert.deepEqual(F.periodActivity(restored,'month',date,date,'all',1,'地铁卡 退押金').rows.map(t=>t.id),['deposit']);
+ s.transactions[0].walletMovement='depositRefund';
+ assert.throws(()=>F.validate(s));
+});
+
 test('daily overview includes account-free spending and income only on the selected day',()=>{
  const transactions=[tx('2026-10-12','expense',1234,{asset:null}),tx('2026-10-12','income',2000,{asset:'cash'}),tx('2026-10-12','expense',900,{linked:'funding'}),tx('2026-10-12','deposit',900),tx('2026-10-12','withdraw',500),tx('2026-10-12','transfer',200),tx('2026-10-11','expense',100),tx('2026-10-13','income',100)];
  const r=F.dailyLedger({...F.blank(),transactions},'2026-10-12');

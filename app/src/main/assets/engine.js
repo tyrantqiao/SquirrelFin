@@ -8,6 +8,7 @@
     if(!Number.isSafeInteger(n)||Math.abs(n)>1e14) throw Error('金额超出范围');
     return n;
   }
+  const walletMovements={recharge:'小钱包充值',balanceRefund:'退钱包余额',depositRefund:'退押金'};
   const incomeCategories=['工资','奖金','红包','福利','兼职','投资收益','报销','其他'];
   const incomeSource=t=>t.incomeCategory||(t.workTag==='salary'?'工资 / 劳动收入':t.sourceCategory||'未标注来源');
   const expenseCategories=['餐饮','居住','交通','购物','水电通讯','医疗','教育','健身','娱乐','人情','保险','其他'];
@@ -140,7 +141,7 @@
       return words.every(word=>content.includes(word));
     };
     for(const a of state.assets)for(const v of a.snapshots)if(v.date>=start&&v.date<=date&&matches([a.name,v.date]))rows.push({key:'snapshot:'+a.id+':'+v.date,date:v.date,savedAt:v.savedAt||0,order:rows.length,kind:'assets',asset:a.id,amount:v.value,opening:!!v.opening,record:'snapshot'});
-    for(const t of state.transactions)if(t.date>=start&&t.date<=date&&matches([t.note,t.category,t.sourceCategory,t.type==='income'&&incomeSource(t),names.get(t.asset),names.get(t.to),t.date]))rows.push({key:'tx:'+t.id,date:t.date,savedAt:t.savedAt||0,order:rows.length,kind:!t.linked&&['income','expense'].includes(t.type)?t.type:'assets',asset:t.asset,id:t.id,amount:t.amount,type:t.type,linked:!!t.linked,note:t.note,category:t.type==='income'?incomeSource(t):t.category,to:t.to,record:'transaction'});
+    for(const t of state.transactions)if(t.date>=start&&t.date<=date&&matches([t.note,t.category,t.sourceCategory,t.type==='income'&&incomeSource(t),walletMovements[t.walletMovement],names.get(t.asset),names.get(t.to),t.date]))rows.push({key:'tx:'+t.id,date:t.date,savedAt:t.savedAt||0,order:rows.length,kind:!t.linked&&['income','expense'].includes(t.type)?t.type:'assets',asset:t.asset,id:t.id,amount:t.amount,type:t.type,linked:!!t.linked,walletMovement:t.walletMovement,note:t.note,category:t.type==='income'?incomeSource(t):t.category,to:t.to,record:'transaction'});
     const filtered=rows.filter(r=>kind==='all'||r.kind===kind).sort((a,b)=>b.date.localeCompare(a.date)||b.savedAt-a.savedAt||b.order-a.order);
     const count=filtered.length,pages=Math.max(1,Math.ceil(count/size)),current=Math.min(page,pages);
     return {start,end:date,count,pages,page:current,rows:filtered.slice((current-1)*size,current*size)};
@@ -151,7 +152,7 @@
     let savedAt=now;
     for(const v of [...snapshots.values(),...transactions.values()])savedAt=Math.max(savedAt,(v.savedAt||0)+1);
     for(const a of next.assets)for(const v of a.snapshots){const old=snapshots.get(a.id+':'+v.date);if(!old||old.value!==v.value||!!old.opening!==!!v.opening||old.savedAt!==v.savedAt)v.savedAt=savedAt;}
-    for(const t of next.transactions){const old=transactions.get(t.id);if(!old||['date','type','asset','to','amount','note','category','nature','sourceCategory','incomeCategory','linked'].some(k=>old[k]!==t[k]))t.savedAt=savedAt;}
+    for(const t of next.transactions){const old=transactions.get(t.id);if(!old||['date','type','asset','to','amount','note','category','nature','sourceCategory','incomeCategory','walletMovement','linked'].some(k=>old[k]!==t[k]))t.savedAt=savedAt;}
     return next;
   }
   function expenseSummary(state,month) {
@@ -411,6 +412,7 @@
     const ids=new Set();
     for(const a of s.assets) {
       if(typeof a.id!=='string'||ids.has(a.id)||typeof a.name!=='string'||!a.name.trim()||a.name.length>100||!['cash','investment','item','debt'].includes(a.kind)||typeof a.place!=='string'||typeof a.risk!=='string'||!Array.isArray(a.snapshots)||a.snapshots.length<1) fail();
+      if(a.wallet!==undefined&&(a.wallet!==true||a.kind!=='cash')) fail();
       ids.add(a.id);const dates=new Set();
       for(const v of a.snapshots) {if(!validDate(v.date)||!money(v.value)||v.value<0||dates.has(v.date)||typeof v.confirmed!=='boolean'||!savedTime(v.savedAt)) fail();dates.add(v.date);}
       if(a.cost!==undefined&&(!money(a.cost)||a.cost<0)) fail();
@@ -431,6 +433,11 @@
         if(t.workTag!=='salary'&&(!money(t.workCost)||t.workCost<0||t.workCost>t.amount))fail();
         if(t.workTag==='salary'&&t.workCost!==undefined)fail();
       }else if(t.workCost!==undefined)fail();
+      if(t.walletMovement!==undefined){
+        const to=s.assets.find(a=>a.id===t.to);
+        if(t.type!=='transfer'||t.linked||!Object.hasOwn(walletMovements,t.walletMovement)||a?.kind!=='cash'||to?.kind!=='cash')fail();
+        if(t.walletMovement==='recharge'?a.wallet||!to.wallet:!a.wallet||to.wallet)fail();
+      }
       if(t.type==='transfer') {const to=s.assets.find(a=>a.id===t.to);if(!to||to.id===a.id||['item','debt'].includes(to.kind)||t.date<to.snapshots.map(v=>v.date).sort()[0]) fail();}
       tids.add(t.id);
     }
@@ -464,6 +471,6 @@
     for(const p of s.lifeEnergy?.profiles||[])energyInputs(s,p);
     return s;
   }
-  const api={day,validDate,cents,blank,flow,balance,xirr,performance,snapshotReview,occurrences,planStats,validate,incomeCategories,incomeSource,periodActivity,expenseCategories,expenseNatures,expenseSummary,dailyLedger,recentActivity,markActivitySaved,monthlyOverview,assetHistory,assetReport,ledgerReport,parseLedgerText,ledgerImportPreview,importLedger,validateEnergyProfile,energyInputs,energyRate,energyFor,energyReference,energyValue,energyReport,spendingWindow,spendingPace,spendingSupport,salaryComparison};
+  const api={day,validDate,cents,blank,flow,balance,xirr,performance,snapshotReview,occurrences,planStats,validate,walletMovements,incomeCategories,incomeSource,periodActivity,expenseCategories,expenseNatures,expenseSummary,dailyLedger,recentActivity,markActivitySaved,monthlyOverview,assetHistory,assetReport,ledgerReport,parseLedgerText,ledgerImportPreview,importLedger,validateEnergyProfile,energyInputs,energyRate,energyFor,energyReference,energyValue,energyReport,spendingWindow,spendingPace,spendingSupport,salaryComparison};
   if(typeof module!=='undefined') module.exports=api; else root.Fin=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
