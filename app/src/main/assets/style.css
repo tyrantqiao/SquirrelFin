@@ -284,8 +284,15 @@ dialog.month-picker #modal-body{overflow:auto}.month-wheels{display:grid;grid-te
 .activity-controls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin-bottom:8px}.activity-controls select,.activity-controls input,#activity-search{min-width:0;min-height:44px}#activity-search{margin-bottom:8px}
 
 .tx-wallet-shortcut{min-height:44px;padding:8px 12px;background:#eef2e8;color:#526749}
-.wallet-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-.wallet-actions button{min-height:44px}
+.wallet-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.wallet-actions button{min-height:44px;padding:10px 6px}
+.wallet-actions button:last-child{grid-column:1/-1}
+.wallet-type-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wallet-preview{background:#edf2e7;color:#526749;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.6;margin:8px 0;overflow-wrap:anywhere}
+.wallet-money-fields input{min-width:0}
+.wallet-money-fields section{min-width:0}
+.activity-icon,.ledger-entry-icon{width:32px;height:32px;min-width:32px!important;flex:0 0 32px!important;font-size:18px;line-height:1}
+@media(max-width:760px){.activity-icon,.ledger-entry-icon{width:30px;height:30px;min-width:30px!important;flex-basis:30px!important;font-size:16px}}
 .wallet-history-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:12px 0}
 .wallet-history-tabs .tab{min-height:44px;padding:8px 4px}
 

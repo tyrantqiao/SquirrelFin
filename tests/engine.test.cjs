@@ -70,6 +70,36 @@ test('recent activity orders same-day saves across assets and transactions befor
  assert.equal(before.transactions[0].savedAt,200);
 });
 const asset=(id='a',kind='investment')=>({id,name:id,kind,place:'本地',risk:'未知',snapshots:[{date:'2026-01-01',value:10000,confirmed:false},{date:'2026-02-01',value:10200,confirmed:true}]});
+test('wallet recharge bonus, consumption and refund deductions reconcile both accounts',()=>{
+ const s=F.blank(),cash=asset('cash','cash'),wallet={...asset('wallet','cash'),wallet:true};
+ cash.snapshots=[{date:'2026-01-01',value:10000,opening:true,confirmed:false}];
+ wallet.snapshots=[{date:'2026-01-01',value:0,opening:true,confirmed:false}];
+ s.assets=[cash,wallet];
+ s.transactions=[
+  {id:'charge',type:'transfer',walletMovement:'recharge',asset:'cash',to:'wallet',amount:5000,walletBonus:500,date:'2026-01-01',note:''},
+  {id:'spend',type:'expense',asset:'wallet',amount:2000,date:'2026-01-02',note:'',category:'餐饮'},
+  {id:'refund',type:'transfer',walletMovement:'balanceRefund',asset:'wallet',to:'cash',amount:3000,walletForfeit:500,date:'2026-01-03',note:''}
+ ];
+ F.validate(s);
+ assert.equal(F.balance(s,cash,'2026-01-01'),5000);
+ assert.equal(F.balance(s,wallet,'2026-01-01'),5500);
+ assert.equal(F.balance(s,wallet,'2026-01-02'),3500);
+ assert.equal(F.balance(s,wallet,'2026-01-03'),0);
+ assert.equal(F.balance(s,cash,'2026-01-03'),8000);
+ assert.equal(F.dailyLedger(s,'2026-01-01').expense,0);
+ assert.equal(F.dailyLedger(s,'2026-01-02').expense,2000);
+ assert.equal(F.dailyLedger(s,'2026-01-03').income,0);
+ const next=structuredClone(s);next.transactions[0].walletBonus=400;
+ assert.throws(()=>F.checkWalletBalances(s,next),/余额不足/);
+ const deleted=structuredClone(s);deleted.transactions.shift();
+ assert.throws(()=>F.checkWalletBalances(s,deleted),/余额不足/);
+ for(const bad of [{walletBonus:-1},{walletForfeit:500},{walletBonus:1.5}]){
+  const copy=structuredClone(s);Object.assign(copy.transactions[0],bad);assert.throws(()=>F.validate(copy));
+ }
+ const legacy=structuredClone(s);delete legacy.transactions[0].walletBonus;delete legacy.transactions[2].walletForfeit;
+ F.validate(legacy);
+ assert.equal(F.balance(legacy,wallet,'2026-01-03'),0);
+});
 test('100 → 102 is 2% for 31 days, not 2% annual',()=>{const s=F.blank(),a=asset();s.assets=[a];const p=F.performance(s,a);assert.equal(p.gain,200);assert.ok(Math.abs(p.rate-.02)<1e-12);assert.equal(p.days,31);assert.ok(Math.abs(p.annual-(1.02**(365/31)-1))<1e-8);});
 test('new principal is not investment gain',()=>{const s=F.blank(),a=asset();s.assets=[a];s.transactions=[{date:'2026-01-15',type:'deposit',asset:'a',amount:200}];const p=F.performance(s,a);assert.equal(p.gain,0);assert.equal(p.rate,null);assert.ok(Math.abs(p.annual)<1e-8);});
 test('withdrawn dividend contributes to return; end valuation already includes retained dividends',()=>{const s=F.blank(),a=asset();s.transactions=[{date:'2026-01-20',type:'withdraw',asset:'a',amount:100}];assert.equal(F.performance(s,a).gain,300);});

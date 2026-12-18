@@ -152,7 +152,7 @@
     let savedAt=now;
     for(const v of [...snapshots.values(),...transactions.values()])savedAt=Math.max(savedAt,(v.savedAt||0)+1);
     for(const a of next.assets)for(const v of a.snapshots){const old=snapshots.get(a.id+':'+v.date);if(!old||old.value!==v.value||!!old.opening!==!!v.opening||old.savedAt!==v.savedAt)v.savedAt=savedAt;}
-    for(const t of next.transactions){const old=transactions.get(t.id);if(!old||['date','type','asset','to','amount','note','category','nature','sourceCategory','incomeCategory','walletMovement','linked'].some(k=>old[k]!==t[k]))t.savedAt=savedAt;}
+    for(const t of next.transactions){const old=transactions.get(t.id);if(!old||['date','type','asset','to','amount','note','category','nature','sourceCategory','incomeCategory','walletMovement','walletBonus','walletForfeit','linked'].some(k=>old[k]!==t[k]))t.savedAt=savedAt;}
     return next;
   }
   function expenseSummary(state,month) {
@@ -327,7 +327,7 @@
     return validate(next);
   }
   function flow(t,id) {
-    if(t.type==='transfer') return (t.to===id?t.amount:0)-(t.asset===id?t.amount:0);
+    if(t.type==='transfer') return (t.to===id?t.amount+(t.walletBonus||0):0)-(t.asset===id?t.amount+(t.walletForfeit||0):0);
     return t.asset===id ? (t.type==='income'||t.type==='deposit'?t.amount:-t.amount):0;
   }
   function balance(state,a,at) {
@@ -336,6 +336,44 @@
     if(!last) return 0;
     if(a.kind==='item') return last.value;
     return last.value+state.transactions.filter(t=>(t.date>last.date||(last.opening&&t.date===last.date))&&t.date<=at).reduce((sum,t)=>sum+flow(t,a.id),0);
+  }
+  function walletBalanceChanges(state,a) {
+    const movements=new Map(),snapshots=new Map(a.snapshots.map(v=>[v.date,v]));
+    for(const t of state.transactions){
+      if(t.asset!==a.id&&t.to!==a.id)continue;
+      movements.set(t.date,(movements.get(t.date)||0)+flow(t,a.id));
+    }
+    const dates=[...new Set([...movements.keys(),...snapshots.keys()])].sort();
+    let value=0;
+    return new Map(dates.map(date=>{
+      const snapshot=snapshots.get(date),movement=movements.get(date)||0;
+      value=snapshot?snapshot.value+(snapshot.opening?movement:0):value+movement;
+      return [date,value];
+    }));
+  }
+  function checkWalletBalances(previous,next) {
+    const oldTransactions=new Map(previous.transactions.map(t=>[t.id,t])),affected=new Set();
+    const add=t=>{if(t){affected.add(t.asset);affected.add(t.to);}};
+    for(const t of next.transactions){
+      const old=oldTransactions.get(t.id);
+      if(JSON.stringify(old)!==JSON.stringify(t)){add(old);add(t);}
+      oldTransactions.delete(t.id);
+    }
+    oldTransactions.forEach(add);
+    const oldAssets=new Map(previous.assets.map(a=>[a.id,a]));
+    for(const a of next.assets){
+      if(!a.wallet)continue;
+      const old=oldAssets.get(a.id);
+      if(!affected.has(a.id)&&JSON.stringify(old?.snapshots)===JSON.stringify(a.snapshots))continue;
+      const before=old?walletBalanceChanges(previous,old):new Map(),after=walletBalanceChanges(next,a);
+      const dates=[...new Set([...before.keys(),...after.keys()])].sort();
+      let oldValue=0,newValue=0;
+      for(const date of dates){
+        oldValue=before.get(date)??oldValue;
+        newValue=after.get(date)??newValue;
+        if(newValue<Math.min(0,oldValue))throw Error(a.name+' 在 '+date+' 余额不足，请核对充值、退款和消费');
+      }
+    }
   }
   function xirr(cash) {
     if(cash.length<2||!cash.some(c=>c.value<0)||!cash.some(c=>c.value>0)) return null;
@@ -438,6 +476,10 @@
         if(t.type!=='transfer'||t.linked||!Object.hasOwn(walletMovements,t.walletMovement)||a?.kind!=='cash'||to?.kind!=='cash')fail();
         if(t.walletMovement==='recharge'?a.wallet||!to.wallet:!a.wallet||to.wallet)fail();
       }
+      if(t.walletBonus!==undefined&&
+        (t.walletMovement!=='recharge'||!money(t.walletBonus)||t.walletBonus<0||!money(t.amount+t.walletBonus)))fail();
+      if(t.walletForfeit!==undefined&&
+        (!['balanceRefund','depositRefund'].includes(t.walletMovement)||!money(t.walletForfeit)||t.walletForfeit<0||!money(t.amount+t.walletForfeit)))fail();
       if(t.type==='transfer') {const to=s.assets.find(a=>a.id===t.to);if(!to||to.id===a.id||['item','debt'].includes(to.kind)||t.date<to.snapshots.map(v=>v.date).sort()[0]) fail();}
       tids.add(t.id);
     }
@@ -471,6 +513,6 @@
     for(const p of s.lifeEnergy?.profiles||[])energyInputs(s,p);
     return s;
   }
-  const api={day,validDate,cents,blank,flow,balance,xirr,performance,snapshotReview,occurrences,planStats,validate,walletMovements,incomeCategories,incomeSource,periodActivity,expenseCategories,expenseNatures,expenseSummary,dailyLedger,recentActivity,markActivitySaved,monthlyOverview,assetHistory,assetReport,ledgerReport,parseLedgerText,ledgerImportPreview,importLedger,validateEnergyProfile,energyInputs,energyRate,energyFor,energyReference,energyValue,energyReport,spendingWindow,spendingPace,spendingSupport,salaryComparison};
+  const api={day,validDate,cents,blank,flow,balance,checkWalletBalances,xirr,performance,snapshotReview,occurrences,planStats,validate,walletMovements,incomeCategories,incomeSource,periodActivity,expenseCategories,expenseNatures,expenseSummary,dailyLedger,recentActivity,markActivitySaved,monthlyOverview,assetHistory,assetReport,ledgerReport,parseLedgerText,ledgerImportPreview,importLedger,validateEnergyProfile,energyInputs,energyRate,energyFor,energyReference,energyValue,energyReport,spendingWindow,spendingPace,spendingSupport,salaryComparison};
   if(typeof module!=='undefined') module.exports=api; else root.Fin=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
