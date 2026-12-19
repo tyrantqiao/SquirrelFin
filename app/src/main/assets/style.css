@@ -51,7 +51,7 @@ dialog.light-entry{height:min(760px,calc(var(--view-height,100dvh) - 24px))}
 #ledger-month{width:145px;min-width:0;padding:8px;font-size:13px;min-height:40px}
 .category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:6px 0}
 .category-choice{background:#f1f3eb;border:1px solid transparent;border-radius:12px;padding:6px 2px;min-height:55px;color:#748164;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px}
-.category-choice>span{font-size:20px;line-height:1.1}
+.category-choice>span{width:24px;height:24px;display:grid;place-items:center;font-size:20px;line-height:1;font-family:"Segoe UI Emoji","Apple Color Emoji",sans-serif}
 .category-choice small{font-size:12px;white-space:nowrap}
 .category-choice.active{background:#e4ebd9;border-color:#81966d;color:#3f5535}
 .light-meta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0}
@@ -283,11 +283,15 @@ dialog.month-picker #modal-body{overflow:auto}.month-wheels{display:grid;grid-te
 
 .activity-controls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin-bottom:8px}.activity-controls select,.activity-controls input,#activity-search{min-width:0;min-height:44px}#activity-search{margin-bottom:8px}
 
-.tx-wallet-shortcut{min-height:44px;padding:8px 12px;background:#eef2e8;color:#526749}
+.tx-wallet-shortcut{min-height:44px;padding:8px 12px;background:#eef2e8;color:#526749;display:flex;align-items:center;justify-content:center;gap:6px}
+.tx-wallet-shortcut>span{display:grid;place-items:center;width:24px;height:24px;font-size:20px;line-height:1;font-family:"Segoe UI Emoji","Apple Color Emoji",sans-serif}
 .wallet-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
-.wallet-actions button{min-height:44px;padding:10px 6px}
+.wallet-actions .category-choice{min-height:55px;padding:6px 2px}
+.wallet-action-primary{background:#e4ebd9;border-color:#81966d;color:#3f5535}
+.wallet-actions button:last-child{min-height:44px}
 .wallet-actions button:last-child{grid-column:1/-1}
-.wallet-type-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
+.light-entry .wallet-type-switch{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}
+.wallet-type-switch .category-choice:disabled{opacity:.45;cursor:default}
 .wallet-preview{background:#edf2e7;color:#526749;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.6;margin:8px 0;overflow-wrap:anywhere}
 .wallet-money-fields input{min-width:0}
 .wallet-money-fields section{min-width:0}
